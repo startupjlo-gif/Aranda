@@ -5,3 +5,4 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY opinsys opinsys
 COPY schemas schemas
 COPY config config
+COPY ui ui

@@ -76,6 +76,11 @@ class Store:
         d["recomendaciones"] = self.recomendaciones(ciclo_id)
         return d
 
+    def reset(self):
+        with self.lock, self.db:
+            for t in ("eventos", "ciclos", "recomendaciones", "recetas"):
+                self.db.execute(f"DELETE FROM {t}")
+
     def set_estado(self, ciclo_id, estado):
         with self.lock, self.db:
             self.db.execute("UPDATE ciclos SET estado=? WHERE ciclo_id=?", (estado, ciclo_id))

@@ -96,11 +96,12 @@ def test_termografia_abre_ciclo(entorno):
 def test_cola_offline_reenvia(entorno):
     _, store, ing, gw = entorno
     gw.c._sock.close()     # corte abrupto de red
-    assert espera(lambda: not gw.conectado.is_set())
+    assert espera(lambda: not gw.conectado.is_set()), 'la pasarela no detectó la caída'
     assert not gw.publicar(evento_termo("uniforme"))      # queda en cola local
     assert gw.pendientes() == 1 and len(store.ciclos()) == 0
-    assert espera(lambda: gw.pendientes() == 0, 20)   # paho reconecta solo y la cola se vacía
-    assert espera(lambda: len(store.ciclos()) == 1)
+    assert espera(lambda: gw.conectado.is_set(), 20), 'no reconectó'
+    assert espera(lambda: gw.pendientes() == 0, 20), f'cola sin vaciar: {gw.pendientes()}'   # paho reconecta solo
+    assert espera(lambda: len(store.ciclos()) == 1), 'el backend no recibió el ciclo tras reconectar'
     assert store.ciclos()[0]["estado"] == "listo_para_disparo"
 
 

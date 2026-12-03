@@ -19,4 +19,11 @@ services:
       PERIODO_S: "15"
     volumes: ["gateway-data:/data"]
     depends_on: [broker]
+  ui:                 # demo interactiva completa (UI + máquina virtual + pasarela + backend). SIN probar en Docker.
+    profiles: ["demo"]
+    build: .
+    command: python -m opinsys.ui_app
+    environment: {MQTT_HOST: broker, HOST: 0.0.0.0, PORT: "8000"}
+    ports: ["8080:8000"]
+    depends_on: [broker]
 volumes: {backend-data: {}, gateway-data: {}}

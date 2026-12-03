@@ -16,6 +16,7 @@ class AdaptadorOpcUa:
         self.nodo_nombre = {}
         self.n_dur = None
         self.pub = []             # eventos publicados (útil en tests/depuración)
+        self.origen = {}          # parametro -> origen del próximo cambio (lo marca la UI del técnico)
 
     async def conectar(self):
         await self.client.connect()
@@ -66,4 +67,4 @@ class AdaptadorOpcUa:
         if float(anterior) != float(val):
             await self._publicar(events.nuevo_evento(
                 "cambio_parametro", self.cliente, self.planta, self.maquina,
-                {"parametro": nombre, "valor_anterior": float(anterior), "valor_nuevo": float(val), "origen": "tecnico"}))
+                {"parametro": nombre, "valor_anterior": float(anterior), "valor_nuevo": float(val), "origen": self.origen.pop(nombre, "tecnico")}))

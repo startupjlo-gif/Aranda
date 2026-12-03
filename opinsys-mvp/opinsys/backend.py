@@ -94,14 +94,14 @@ class Ingesta:
         self.c.disconnect()
 
 
-def crear_app(store=None, ingesta=None):
+def crear_app(store=None, ingesta=None, iniciar_ingesta=True):
     store = store or Store(os.environ.get("DB_PATH", ":memory:"))
     app = FastAPI(title="Opinsys MVP")
     app.state.store = store
 
     @app.on_event("startup")
     def _start():
-        if ingesta is None and os.environ.get("MQTT_HOST"):
+        if iniciar_ingesta and ingesta is None and os.environ.get("MQTT_HOST"):
             app.state.ingesta = Ingesta(store, os.environ["MQTT_HOST"], int(os.environ.get("MQTT_PORT", 1883)))
             app.state.ingesta.iniciar()
 

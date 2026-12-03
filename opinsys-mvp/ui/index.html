@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Opinsys · Puesta en marcha de molde</title>
+<style>
+  :root{--bg:#f4f6f9;--card:#fff;--ink:#1c2733;--mut:#6a7787;--line:#e2e7ee;--brand:#0b5fff;
+        --ok:#1a9e55;--warn:#d98a00;--bad:#d6342c;--okbg:#e5f6ec;--warnbg:#fdf2dc;--badbg:#fde8e6}
+  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  header{background:#0f1b2d;color:#fff;padding:12px 24px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  header h1{font-size:17px;margin:0;font-weight:650} header .sp{flex:1}
+  .chip{background:#ffffff1c;border-radius:999px;padding:3px 11px;font-size:12px}
+  .chip.on::before{content:"● ";color:#4be28a}.chip.off::before{content:"● ";color:#ff6b61}
+  button{font:inherit;border:1px solid var(--line);background:#fff;color:var(--ink);padding:8px 14px;border-radius:8px;cursor:pointer;font-weight:550}
+  button:hover:not(:disabled){border-color:var(--brand);color:var(--brand)} button:disabled{opacity:.45;cursor:not-allowed}
+  button.pri{background:var(--brand);border-color:var(--brand);color:#fff} button.pri:hover:not(:disabled){background:#0948c9;color:#fff}
+  button.danger{color:var(--bad)} button.ghost{background:transparent;color:#fff;border-color:#ffffff55;padding:5px 11px;font-size:12px}
+  select,input{font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:#fff}
+  main{max-width:1240px;margin:0 auto;padding:18px 20px 40px}
+  .steps{display:flex;gap:8px;margin-bottom:16px}
+  .step{flex:1;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;display:flex;gap:10px;align-items:center;opacity:.65}
+  .step b{width:26px;height:26px;border-radius:50%;background:var(--line);display:grid;place-items:center;font-size:13px;color:var(--mut)}
+  .step.done{opacity:1}.step.done b{background:var(--ok);color:#fff}
+  .step.act{opacity:1;border-color:var(--brand);box-shadow:0 0 0 3px #0b5fff22}.step.act b{background:var(--brand);color:#fff}
+  .step small{display:block;color:var(--mut);font-size:12px}
+  .grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px}
+  @media(max-width:980px){.grid{grid-template-columns:1fr}.steps{flex-wrap:wrap}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+  .card h2{font-size:14px;margin:0 0 12px;display:flex;align-items:center;gap:8px;color:#34445a;text-transform:uppercase;letter-spacing:.04em}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .badge{display:inline-block;padding:3px 12px;border-radius:999px;font-weight:700;font-size:12px;letter-spacing:.03em}
+  .b-apto{background:var(--okbg);color:var(--ok)}.b-dudoso{background:var(--warnbg);color:var(--warn)}.b-no_apto{background:var(--badbg);color:var(--bad)}.b-none{background:var(--line);color:var(--mut)}
+  .semaforo{display:flex;gap:6px}.semaforo i{width:16px;height:16px;border-radius:50%;background:#dfe5ec}
+  .semaforo.apto i:nth-child(3){background:var(--ok)}.semaforo.dudoso i:nth-child(2){background:#f2b01e}.semaforo.no_apto i:nth-child(1){background:var(--bad)}
+  .thermo{position:relative;display:flex;gap:12px;align-items:stretch}
+  canvas{border-radius:8px;border:1px solid var(--line);width:100%;height:auto;image-rendering:auto;display:block}
+  .legend{width:14px;border-radius:7px;background:linear-gradient(#d4231b,#f4c20d,#2eae5b,#2a6fdb,#2a2a9e)}
+  .legend-l{display:flex;flex-direction:column;justify-content:space-between;font-size:11px;color:var(--mut)}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+  .stat{background:#f7f9fc;border-radius:8px;padding:8px 10px}.stat span{display:block;color:var(--mut);font-size:11px}.stat b{font-size:16px}
+  ul.motivos{margin:10px 0 0;padding-left:18px;color:#46566a}
+  table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);font-size:13px}th{color:var(--mut);font-weight:600;font-size:12px}
+  .param{display:grid;grid-template-columns:1fr 110px 46px;gap:8px;align-items:center;padding:5px 0;border-bottom:1px dashed var(--line)}
+  .param.hl{background:#eef4ff;border-radius:6px;margin:0 -6px;padding:5px 6px}
+  .param input{width:100%;text-align:right}.param small{color:var(--mut)}
+  .rec{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px;background:#fff}
+  .rec.principal{border-color:var(--brand);background:#f5f8ff}.rec.rev{border-color:#f0c36a;background:#fffaf0}
+  .rec h4{margin:0 0 4px;font-size:14px}.rec p{margin:4px 0 10px;color:#46566a}.tag{font-size:11px;color:var(--mut);margin-left:6px;font-weight:500}
+  .note{background:#eef4ff;border-radius:8px;padding:8px 12px;color:#27458a;font-size:13px;margin-bottom:12px}
+  .empty{color:var(--mut);padding:8px 0}
+  #toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#1c2733;color:#fff;padding:11px 18px;border-radius:10px;opacity:0;transition:.25s;pointer-events:none;max-width:80vw;z-index:9}
+  #toast.show{opacity:1}#toast.err{background:var(--bad)}
+  .recipe-grid{display:grid;grid-template-columns:150px 1fr;gap:14px;align-items:start}
+  .kv{display:grid;grid-template-columns:1fr auto;gap:2px 14px;font-size:13px}.kv span{color:var(--mut)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Opinsys · Asistente de puesta en marcha de molde</h1>
+  <span class="chip" id="chipMolde"></span>
+  <span class="chip" id="chipGw"></span>
+  <span class="sp"></span>
+  <button class="ghost" id="btnReset">Reiniciar demo</button>
+</header>
+<main>
+  <div class="steps" id="steps"></div>
+  <div class="grid">
+    <div>
+      <section class="card">
+        <h2>1 · Termografía del molde abierto <span id="badgeV"></span></h2>
+        <div class="row" style="margin-bottom:12px">
+          <label>Estado físico del molde (simulación)
+            <select id="selEsc"></select></label>
+          <button class="pri" id="btnCap">📷 Capturar termografía</button>
+          <span id="stale" style="color:var(--warn);font-weight:600"></span>
+        </div>
+        <div class="thermo">
+          <div style="flex:1"><canvas id="cv" width="640" height="480"></canvas></div>
+          <div class="legend"></div><div class="legend-l"><span id="lMax"></span><span id="lMid"></span><span id="lMin"></span></div>
+        </div>
+        <div class="stats" id="stats"></div>
+        <ul class="motivos" id="motivos"></ul>
+      </section>
+      <section class="card">
+        <h2>Historial de ciclos</h2>
+        <table><thead><tr><th>#</th><th>Termografía</th><th>Resultado de la pieza</th><th>Estado</th></tr></thead><tbody id="hist"></tbody></table>
+      </section>
+    </div>
+    <div>
+      <section class="card">
+        <h2>2 · Inyectora (OPC UA, solo lectura para la IA)</h2>
+        <div id="params"></div>
+        <div class="row" style="margin-top:12px">
+          <button class="pri" id="btnFire">⚡ Disparar</button>
+          <button class="danger" id="btnForce">Forzar disparo</button>
+          <span style="color:var(--mut);font-size:12px">Tú ajustas los valores en la máquina; la IA nunca escribe.</span>
+        </div>
+      </section>
+      <section class="card">
+        <h2>3 · Evaluación de la pieza</h2>
+        <div class="row">
+          <button id="btnOk">✔ Pieza OK</button>
+          <select id="selDef"></select>
+          <select id="selSev"><option value="leve">leve</option><option value="media" selected>media</option><option value="grave">grave</option></select>
+          <button id="btnBad">✖ Registrar defecto</button>
+        </div>
+        <div class="row" style="margin-top:10px"><button id="btnAuto">🔍 Inspección simulada</button>
+          <span style="color:var(--mut);font-size:12px">Usa el resultado de la máquina virtual como si lo hubieras visto.</span></div>
+      </section>
+      <section class="card">
+        <h2>4 · Recomendaciones del asistente</h2>
+        <div class="note">El asistente solo sugiere. Tú decides y aplicas el ajuste en la máquina.</div>
+        <div id="recs"></div>
+      </section>
+      <section class="card">
+        <h2>Receta validada</h2>
+        <div id="receta"></div>
+      </section>
+    </div>
+  </div>
+</main>
+<div id="toast"></div>
+<script>
+const $ = s => document.querySelector(s);
+const NOMBRES = {t_fusion_c:["Temp. de fusión","°C"],p_inyeccion_bar:["Presión de inyección","bar"],
+  p_mantenimiento_bar:["Presión de mantenimiento","bar"],t_mantenimiento_s:["Tiempo de mantenimiento","s"],
+  t_enfriamiento_s:["Tiempo de enfriamiento","s"],v_inyeccion_mm_s:["Velocidad de inyección","mm/s"]};
+const DEFECTOS = {pieza_incompleta:"Pieza incompleta",rebabas:"Rebabas",chupados:"Chupados",deformacion:"Deformación",
+  lineas_de_union:"Líneas de unión",quemaduras:"Quemaduras",otro:"Otro"};
+const ESC = {uniforme:"Atemperado correcto (uniforme)",zona_fria:"Zona fría (canal obstruido)",gradiente:"Gradiente entre lados",
+  punto_caliente:"Punto caliente",frio_general:"Molde frío (sin llegar a temperatura)"};
+const ESTADO = {listo_para_disparo:"Listo para disparar",bloqueado_termico:"Bloqueado: molde no apto",disparado:"Pieza por evaluar",
+  ajuste_propuesto:"Ajuste propuesto",receta_validada:"Receta validada"};
+let S = null, busy = false, toastT;
+
+function toast(msg, err){const t=$("#toast");t.textContent=msg;t.className="show"+(err?" err":"");clearTimeout(toastT);toastT=setTimeout(()=>t.className="",3800)}
+async function api(path, body){
+  busy = true;
+  try{
+    const r = await fetch(path,{method:body===undefined?"GET":"POST",headers:{"content-type":"application/json"},body:body===undefined?undefined:JSON.stringify(body)});
+    const j = await r.json();
+    if(!r.ok){toast(j.detail||"Error",true);return null}
+    S = j; render(); return j;
+  }catch(e){toast("Sin conexión con el servidor",true)}
+  finally{busy=false}
+}
+// ---- color térmico ----
+function colorT(v,lo,hi){
+  const x=Math.max(0,Math.min(1,(v-lo)/(hi-lo))), stops=[[42,42,158],[42,111,219],[46,174,91],[244,194,13],[212,35,27]];
+  const p=x*(stops.length-1), i=Math.min(stops.length-2,Math.floor(p)), f=p-i, a=stops[i], b=stops[i+1];
+  return `rgb(${a.map((c,k)=>Math.round(c+(b[k]-c)*f)).join(",")})`;
+}
+function pintar(cv, frame, obj, zonas){
+  const h=frame.length, w=frame[0].length, ctx=cv.getContext("2d"), cw=cv.width/w, ch=cv.height/h;
+  const lo=obj-15, hi=obj+15;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){ctx.fillStyle=colorT(frame[y][x],lo,hi);ctx.fillRect(x*cw,y*ch,cw+.6,ch+.6)}
+  if(zonas){
+    ctx.lineWidth=1;ctx.font="600 13px system-ui";
+    zonas.forEach(z=>{
+      const zw=cv.width/4, zh=cv.height/3, x=z.col*zw, y=z.fila*zh;
+      ctx.strokeStyle="rgba(255,255,255,.45)";ctx.strokeRect(x,y,zw,zh);
+      if(z.estado!=="normal"){ctx.lineWidth=3;ctx.strokeStyle=z.estado==="fria"?"#fff":"#111";ctx.strokeRect(x+3,y+3,zw-6,zh-6);ctx.lineWidth=1}
+      ctx.fillStyle="rgba(0,0,0,.55)";ctx.fillRect(x+6,y+6,92,20);
+      ctx.fillStyle="#fff";ctx.fillText(z.media_c.toFixed(1)+"°"+(z.estado==="fria"?" ❄":z.estado==="caliente"?" 🔥":""),x+10,y+21);
+    });
+  }
+}
+function pintarVacio(cv){const c=cv.getContext("2d");c.fillStyle="#eef1f6";c.fillRect(0,0,cv.width,cv.height);c.fillStyle="#8a97a8";c.font="16px system-ui";c.textAlign="center";
+  c.fillText("Captura la termografía para iniciar el ciclo",cv.width/2,cv.height/2);c.textAlign="left"}
+
+// ---- render ----
+function render(){
+  const c=S.ciclo, est=c?c.estado:null, a=c?c.analisis:null;
+  $("#chipMolde").textContent=`${S.molde_id} · ${S.material} · objetivo ${S.objetivo_c} °C`;
+  const gw=S.pasarelas.find(p=>p.estado==="online"); const g=$("#chipGw");
+  g.textContent=gw?"Pasarela conectada":"Pasarela sin conexión"; g.className="chip "+(gw?"on":"off");
+  // pasos
+  const sigue = ["ajuste_propuesto","receta_validada"].includes(est);
+  const paso = !c||sigue ? 1 : est==="disparado" ? 3 : 2;
+  const defs=[["Termografía","La cámara inicia el ciclo"],["Disparo","Solo con molde apto"],["Evaluación","Pieza OK o defecto"],["Ajuste / receta","El asistente sugiere"]];
+  const done=[!!c, ["disparado","ajuste_propuesto","receta_validada"].includes(est), sigue, est==="receta_validada"];
+  $("#steps").innerHTML=defs.map((d,i)=>`<div class="step ${done[i]?"done":""} ${(i+1===paso||(i===3&&est==="ajuste_propuesto"))?"act":""}"><b>${done[i]?"✓":i+1}</b><div>${d[0]}<small>${d[1]}</small></div></div>`).join("");
+  // termografía
+  const v=a?a.veredicto:null;
+  $("#badgeV").innerHTML=v?`<span class="badge b-${v}">${v.replace("_"," ").toUpperCase()}</span>`:`<span class="badge b-none">SIN CAPTURA</span>`;
+  const sel=$("#selEsc"); if(!sel.options.length) sel.innerHTML=S.escenarios.map(e=>`<option value="${e}">${ESC[e]||e}</option>`).join("");
+  sel.value=S.escenario_fisico;
+  $("#stale").textContent=S.termografia_desactualizada?"⚠ El molde cambió: captura de nuevo":"";
+  const cv=$("#cv"); if(c&&c.frame) pintar(cv,c.frame,S.objetivo_c,a.zonas); else pintarVacio(cv);
+  $("#lMax").textContent=(S.objetivo_c+15)+"°";$("#lMid").textContent=S.objetivo_c+"°";$("#lMin").textContent=(S.objetivo_c-15)+"°";
+  $("#stats").innerHTML=a?[["Media",a.media_c+" °C"],["ΔT zonas",a.delta_t_zonas_c+" °C"],["vs objetivo",(a.desviacion_objetivo_c>0?"+":"")+a.desviacion_objetivo_c+" °C"],
+      ["vs receta buena",a.comparacion_receta?a.comparacion_receta.rmse_c+" °C RMSE":"—"]].map(s=>`<div class="stat"><span>${s[0]}</span><b>${s[1]}</b></div>`).join(""):"";
+  $("#motivos").innerHTML=a&&a.motivos.length?a.motivos.map(m=>`<li>${m}</li>`).join(""):(a?`<li style="color:var(--ok);list-style:none;margin-left:-18px">✔ Molde atemperado de forma uniforme y cerca del objetivo.</li>`:"");
+  // parámetros
+  const principal=(c?(c.recomendaciones.slice(-1)[0]||{}).recomendaciones||[]:[]).find(r=>r.tipo==="ajuste"&&r.principal);
+  const focus=document.activeElement&&document.activeElement.dataset&&document.activeElement.dataset.p;
+  if(!focus) $("#params").innerHTML=Object.entries(S.parametros).map(([k,val])=>{
+    const n=NOMBRES[k]||[k,""];
+    return `<div class="param ${principal&&principal.parametro===k?"hl":""}"><div>${n[0]}${principal&&principal.parametro===k?` <small>→ sugerido ${principal.valor_propuesto}</small>`:""}</div>
+      <input type="number" step="any" data-p="${k}" value="${(+val).toFixed(1)}"><small>${n[1]}</small></div>`}).join("");
+  // botones
+  const puedeDisp = c && !S.termografia_desactualizada && est==="listo_para_disparo";
+  $("#btnFire").disabled=!puedeDisp;
+  $("#btnForce").disabled=!(c && !S.termografia_desactualizada && est==="bloqueado_termico");
+  const evaluable = est==="disparado";
+  ["#btnOk","#btnBad","#btnAuto","#selDef","#selSev"].forEach(s=>$(s).disabled=!evaluable);
+  // recomendaciones
+  renderRecs(c);
+  // historial
+  $("#hist").innerHTML=S.historial.length?S.historial.map((h,i)=>{
+    const r=h.resultado; const res=!r?"—":r.resultado==="ok"?`<span class="badge b-apto">OK</span>`:`<span class="badge b-no_apto">${DEFECTOS[r.tipo_defecto]||r.tipo_defecto}</span> <small>${r.severidad||""}</small>`;
+    return `<tr><td>${S.historial.length-i}</td><td><span class="badge b-${h.veredicto}">${h.veredicto.replace("_"," ")}</span></td><td>${res}</td><td>${ESTADO[h.estado]||h.estado}</td></tr>`}).join(""):`<tr><td colspan="4" class="empty">Aún no hay ciclos.</td></tr>`;
+  // receta
+  const r=S.receta;
+  if(!r){$("#receta").innerHTML=`<div class="empty">Todavía no hay una receta validada para ${S.molde_id}. Se guarda cuando una pieza sale bien.</div>`}
+  else{
+    $("#receta").innerHTML=`<div class="recipe-grid"><canvas id="cvR" width="150" height="112"></canvas><div class="kv">${Object.entries(r.parametros).map(([k,x])=>`<span>${(NOMBRES[k]||[k])[0]}</span><b>${(+x).toFixed(1)} ${(NOMBRES[k]||["","" ])[1]}</b>`).join("")}</div></div>
+      <p style="color:var(--mut);margin:10px 0 0">Incluye la huella térmica buena del molde: la próxima termografía se compara contra ella.</p>`;
+    pintar($("#cvR"),r.frame,S.objetivo_c,null);
+  }
+}
+function renderRecs(c){
+  const box=$("#recs"); if(!c){box.innerHTML=`<div class="empty">Las recomendaciones aparecen tras la termografía o la evaluación de la pieza.</div>`;return}
+  if(c.estado==="receta_validada"){box.innerHTML=`<div class="rec" style="border-color:var(--ok);background:var(--okbg)"><h4>✅ Pieza correcta: receta validada</h4><p>Se guardó la receta con la huella térmica buena. Puedes capturar otra termografía para seguir.</p></div>`;return}
+  const grupos=c.recomendaciones; if(!grupos.length){box.innerHTML=`<div class="empty">${c.estado==="listo_para_disparo"?"Molde apto: no hay recomendaciones previas al disparo.":"Sin recomendaciones por ahora."}</div>`;return}
+  const g=grupos[grupos.length-1];
+  box.innerHTML=g.recomendaciones.map(r=>{
+    if(r.tipo==="ajuste"){
+      const n=(NOMBRES[r.parametro]||[r.parametro,""]);
+      const ya=Math.abs((+S.parametros[r.parametro])-r.valor_propuesto)<0.05;
+      return `<div class="rec ${r.principal?"principal":""}"><h4>${r.principal?"Ajuste sugerido":"Alternativa"}: ${n[0]} <span class="tag">${r.regla_id} · confianza ${r.confianza}</span></h4>
+        <p><b>${r.valor_actual} → ${r.valor_propuesto} ${n[1]}</b><br>${r.justificacion}</p>
+        <button class="${r.principal?"pri":""}" data-aplicar="${r.parametro}" data-v="${r.valor_propuesto}" ${ya?"disabled":""}>${ya?"Ya aplicado":"Aplicar en la máquina"}</button></div>`}
+    const termica=/^T-/.test(r.regla_id);
+    return `<div class="rec rev"><h4>${termica?"🌡 Revisión térmica":"⚠ Revisión"} <span class="tag">${r.regla_id}</span></h4><p>${r.justificacion}</p>
+      ${termica?`<button data-corregir="1">Ya corregí el atemperado (simular)</button>`:""}</div>`}).join("");
+}
+// ---- acciones ----
+$("#btnCap").onclick=()=>api("/sim/termografia",{});
+$("#selEsc").onchange=e=>api("/sim/escenario",{escenario:e.target.value});
+$("#btnFire").onclick=()=>api("/sim/disparar",{forzar:false});
+$("#btnForce").onclick=()=>{if(confirm("El molde NO está apto. ¿Forzar el disparo? Quedará registrado como alarma."))api("/sim/disparar",{forzar:true})};
+$("#btnOk").onclick=()=>api("/sim/evaluar",{resultado:"ok"});
+$("#btnBad").onclick=()=>api("/sim/evaluar",{resultado:"defecto",tipo_defecto:$("#selDef").value,severidad:$("#selSev").value});
+$("#btnAuto").onclick=()=>api("/sim/evaluar",{modo:"auto"});
+$("#btnReset").onclick=()=>{if(confirm("¿Borrar el historial y reiniciar la demo?"))api("/sim/reiniciar",{})};
+$("#selDef").innerHTML=Object.entries(DEFECTOS).map(([k,v])=>`<option value="${k}">${v}</option>`).join("");
+document.addEventListener("click",async e=>{
+  const b=e.target.closest("button"); if(!b) return;
+  if(b.dataset.aplicar){const r=await api("/sim/aplicar",{parametro:b.dataset.aplicar,valor:+b.dataset.v,desde_recomendacion:true});if(r)toast("Ajuste aplicado. Captura una nueva termografía para el siguiente ciclo.")}
+  if(b.dataset.corregir){const r=await api("/sim/escenario",{escenario:"uniforme"});if(r)toast("Molde corregido. Captura una nueva termografía.")}
+});
+document.addEventListener("change",e=>{const p=e.target.dataset&&e.target.dataset.p; if(p)api("/sim/aplicar",{parametro:p,valor:+e.target.value})});
+setInterval(()=>{if(!busy&&!document.activeElement.dataset.p)api("/sim/estado")},4000);
+api("/sim/estado");
+</script>
+</body>
+</html>
