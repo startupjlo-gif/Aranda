@@ -9,7 +9,7 @@ class Store:
     def __init__(self, path=":memory:"):
         self.db = sqlite3.connect(path, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
-        self.lock = threading.Lock()
+        self.lock = threading.RLock()
         self.db.executescript("""
         CREATE TABLE IF NOT EXISTS eventos(
           event_id TEXT PRIMARY KEY, tipo TEXT, ts TEXT, cliente TEXT, planta TEXT,
@@ -17,6 +17,10 @@ class Store:
         CREATE TABLE IF NOT EXISTS ciclos(
           ciclo_id TEXT PRIMARY KEY, cliente TEXT, planta TEXT, maquina TEXT, molde_id TEXT,
           abierto_ts TEXT, estado TEXT, veredicto TEXT, analisis TEXT, frame TEXT);
+        CREATE TABLE IF NOT EXISTS recomendaciones(
+          id INTEGER PRIMARY KEY AUTOINCREMENT, ciclo_id TEXT, motivo TEXT, json TEXT);
+        CREATE TABLE IF NOT EXISTS recetas(
+          molde_id TEXT PRIMARY KEY, ciclo_id TEXT, parametros TEXT, frame TEXT, ts TEXT);
         CREATE TABLE IF NOT EXISTS pasarelas(
           clave TEXT PRIMARY KEY, estado TEXT, ts TEXT);
         """)
@@ -69,6 +73,42 @@ class Store:
         if con_frame:
             d["frame"] = frame
         d["eventos"] = [dict(e) for e in evs]
+        d["recomendaciones"] = self.recomendaciones(ciclo_id)
+        return d
+
+    def set_estado(self, ciclo_id, estado):
+        with self.lock, self.db:
+            self.db.execute("UPDATE ciclos SET estado=? WHERE ciclo_id=?", (estado, ciclo_id))
+
+    def ultimo_evento(self, ciclo_id, tipo):
+        with self.lock:
+            r = self.db.execute("SELECT json FROM eventos WHERE ciclo_id=? AND tipo=? ORDER BY ts DESC LIMIT 1",
+                                (ciclo_id, tipo)).fetchone()
+        return json.loads(r["json"]) if r else None
+
+    def guardar_recomendaciones(self, ciclo_id, motivo, recs):
+        with self.lock, self.db:
+            self.db.execute("INSERT INTO recomendaciones(ciclo_id,motivo,json) VALUES(?,?,?)",
+                            (ciclo_id, motivo, json.dumps(recs)))
+
+    def recomendaciones(self, ciclo_id):
+        with self.lock:
+            rows = self.db.execute("SELECT motivo,json FROM recomendaciones WHERE ciclo_id=? ORDER BY id", (ciclo_id,)).fetchall()
+        return [{"motivo": r["motivo"], "recomendaciones": json.loads(r["json"])} for r in rows]
+
+    def guardar_receta(self, molde_id, ciclo_id, parametros, frame, ts):
+        with self.lock, self.db:
+            self.db.execute("INSERT OR REPLACE INTO recetas VALUES(?,?,?,?,?)",
+                            (molde_id, ciclo_id, json.dumps(parametros), json.dumps(frame), ts))
+
+    def receta(self, molde_id, con_frame=False):
+        with self.lock:
+            r = self.db.execute("SELECT * FROM recetas WHERE molde_id=?", (molde_id,)).fetchone()
+        if not r:
+            return None
+        d = {"molde_id": r["molde_id"], "ciclo_id": r["ciclo_id"], "ts": r["ts"], "parametros": json.loads(r["parametros"])}
+        if con_frame:
+            d["frame"] = json.loads(r["frame"])
         return d
 
     def set_pasarela(self, clave, estado, ts):

@@ -1,0 +1,40 @@
+# Sistema experto v0 — reglas de EJEMPLO a validar con entrevistas a técnicos (H2).
+# El asistente solo SUGIERE: ningún cambio se escribe en la máquina.
+margenes_seguros:      # rango dentro del que se permite sugerir, y paso máximo por sugerencia
+  t_fusion_c:          {min: 200, max: 260, paso_max_pct: 5}
+  p_inyeccion_bar:     {min: 700, max: 1200, paso_max_pct: 10}
+  p_mantenimiento_bar: {min: 300, max: 600, paso_max_pct: 10}
+  t_mantenimiento_s:   {min: 3, max: 15, paso_max_pct: 15}
+  t_enfriamiento_s:    {min: 8, max: 40, paso_max_pct: 15}
+  v_inyeccion_mm_s:    {min: 30, max: 100, paso_max_pct: 10}
+
+defectos_con_causa_termica: [deformacion, lineas_de_union, pieza_incompleta]
+
+termicas:              # recomendaciones previas al disparo, según el diagnóstico de la termografía
+  frio_general:
+    texto: "El molde está {delta} °C por debajo del objetivo ({objetivo} °C). Esperar a que el atemperador estabilice y repetir la termografía; si no sube, revisar la consigna del atemperador."
+  zona_fria:
+    texto: "Zona fría en {zonas}. Revisar caudal y posibles obstrucciones del circuito de atemperado de esa zona, y repetir la termografía antes de disparar."
+  gradiente:
+    texto: "Gradiente térmico entre lados del molde (ΔT {dt} °C). Comprobar el equilibrado del caudal entre los circuitos y repetir la termografía."
+  punto_caliente:
+    texto: "Punto caliente en {zonas}. Revisar el circuito de esa zona (caudal insuficiente o conexión cruzada) y repetir la termografía."
+
+defectos:              # candidatos de ajuste por defecto (sentido: +1 subir, -1 bajar)
+  chupados:
+    - {regla: R-CHU-1, param: p_mantenimiento_bar, sentido: 1, por_que: "Los chupados suelen indicar falta de compensación de contracción: más presión de mantenimiento."}
+    - {regla: R-CHU-2, param: t_mantenimiento_s, sentido: 1, por_que: "Más tiempo de mantenimiento mantiene la compensación hasta que sella la entrada."}
+  rebabas:
+    - {regla: R-REB-1, param: p_mantenimiento_bar, sentido: -1, por_que: "Las rebabas suelen venir de exceso de presión: reducir la de mantenimiento."}
+    - {regla: R-REB-2, param: p_inyeccion_bar, sentido: -1, por_que: "Reducir la presión de inyección evita abrir el molde en el llenado."}
+  pieza_incompleta:
+    - {regla: R-INC-1, param: p_inyeccion_bar, sentido: 1, por_que: "Pieza sin llenar: aumentar la presión de inyección."}
+    - {regla: R-INC-2, param: t_fusion_c, sentido: 1, por_que: "Un material más fluido llena mejor: subir la temperatura de fusión."}
+  deformacion:
+    - {regla: R-DEF-1, param: t_enfriamiento_s, sentido: 1, por_que: "La pieza sale con tensiones: más tiempo de enfriamiento antes de expulsar."}
+  quemaduras:
+    - {regla: R-QUE-1, param: t_fusion_c, sentido: -1, por_que: "Quemaduras: material sobrecalentado, bajar la temperatura de fusión."}
+    - {regla: R-QUE-2, param: v_inyeccion_mm_s, sentido: -1, por_que: "Una velocidad alta calienta por cizalla: bajarla."}
+  lineas_de_union:
+    - {regla: R-LIN-1, param: t_fusion_c, sentido: 1, por_que: "Los frentes de flujo se sueldan mal si están fríos: subir la temperatura de fusión."}
+    - {regla: R-LIN-2, param: v_inyeccion_mm_s, sentido: 1, por_que: "Subir la velocidad de inyección ayuda a que los frentes se unan calientes."}

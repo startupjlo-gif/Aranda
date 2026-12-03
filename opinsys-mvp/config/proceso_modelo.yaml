@@ -1,0 +1,22 @@
+# Modelo SIMULADO de causa-efecto (la "verdad" de la máquina virtual). No es conocimiento validado:
+# sustituye a la inyectora real hasta tener datos de planta. Las reglas del asistente NO leen este fichero.
+parametros_iniciales:
+  t_fusion_c: 230
+  p_inyeccion_bar: 950
+  p_mantenimiento_bar: 450
+  t_mantenimiento_s: 8
+  t_enfriamiento_s: 18
+  v_inyeccion_mm_s: 60
+defectos:        # cada entrada: parámetro, límite, sentido y defecto que provoca al cruzarlo
+  - {param: p_mantenimiento_bar, min: 380, defecto: chupados}
+  - {param: p_mantenimiento_bar, max: 520, defecto: rebabas}
+  - {param: p_inyeccion_bar, min: 800, defecto: pieza_incompleta}
+  - {param: p_inyeccion_bar, max: 1100, defecto: rebabas}
+  - {param: t_fusion_c, min: 215, defecto: pieza_incompleta}
+  - {param: t_fusion_c, max: 250, defecto: quemaduras}
+  - {param: t_enfriamiento_s, min: 12, defecto: deformacion}
+  - {param: t_mantenimiento_s, min: 5, defecto: chupados}
+termico:         # efecto del estado térmico del molde (de la termografía previa)
+  delta_t_deformacion_c: 5.0       # ΔT entre zonas por encima -> deformación
+  delta_t_lineas_union_c: 9.0      # ΔT mayor -> líneas de unión
+  frio_objetivo_c: 8.0             # molde más frío que el objetivo en esto -> pieza incompleta

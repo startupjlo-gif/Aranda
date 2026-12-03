@@ -1,31 +1,30 @@
-"""Demo local sin Docker: broker embebido + backend + pasarela + cámara simulada.
-Uso: python demo.py"""
-import time
+"""Demo local sin Docker del ciclo completo (fases 1-5). Uso: python demo.py [escenario_termico] [p_mantenimiento]"""
+import asyncio
+import sys
 
-from opinsys import camera_adapter, events
 from opinsys.backend import Ingesta
 from opinsys.broker_dev import BrokerDev
+from opinsys.escenario import ejecutar
 from opinsys.gateway import Gateway
+from opinsys.machine_sim import InyectoraVirtual
 from opinsys.store import Store
 
 C, P, M, PORT = "demo", "planta1", "iny-01", 18840
-broker = BrokerDev(PORT).start()
-store = Store()
-ing = Ingesta(store, "127.0.0.1", PORT); ing.iniciar()
-gw = Gateway(C, P, M, "127.0.0.1", PORT); gw.iniciar()
 
-gw.publicar(events.nuevo_evento("contexto", C, P, M, {"molde_id": "molde-A", "material": "PP", "temp_objetivo_molde_c": 60}))
-for esc in ("frio_general", "zona_fria", "uniforme"):
-    cam = camera_adapter.CamaraSimulada(esc, 60, seed=7)
-    gw.publicar(camera_adapter.a_evento(cam, cam.leer(), "molde-A", C, P, M))
-    time.sleep(1.0)
 
-print("\n=== Ciclos abiertos por la cámara térmica ===")
-for c in reversed(store.ciclos()):
-    d = store.ciclo(c["ciclo_id"])
-    a = d["analisis"]
-    print(f"{c['ciclo_id']}  veredicto={a['veredicto'].upper():8}  estado={c['estado']}")
-    print(f"   media {a['media_c']} °C | ΔT zonas {a['delta_t_zonas_c']} °C | objetivo {a['objetivo_c']} °C")
-    for m in a["motivos"][:3]:
-        print(f"   - {m}")
-gw.detener(); ing.detener(); broker.stop()
+async def main(esc, p_mant):
+    broker = BrokerDev(PORT).start()
+    store = Store()
+    ing = Ingesta(store, "127.0.0.1", PORT); ing.iniciar()
+    gw = Gateway(C, P, M, "127.0.0.1", PORT); gw.iniciar()
+    maq = await InyectoraVirtual(4842).iniciar()
+    print(f"Molde con escenario térmico '{esc}', p_mantenimiento inicial {p_mant} bar\n")
+    try:
+        h = await ejecutar(maq, gw, store, C, P, M, escenario_termico=esc, parametros_iniciales={"p_mantenimiento_bar": p_mant})
+        print(f"\nCiclos recorridos: {len(h)}. Receta final:", store.receta("molde-A")["parametros"] if store.receta("molde-A") else "sin receta")
+    finally:
+        await maq.detener(); gw.detener(); ing.detener(); broker.stop()
+
+
+if __name__ == "__main__":
+    asyncio.run(main(sys.argv[1] if len(sys.argv) > 1 else "zona_fria", float(sys.argv[2]) if len(sys.argv) > 2 else 340))

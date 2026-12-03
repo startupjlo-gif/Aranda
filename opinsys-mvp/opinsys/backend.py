@@ -6,7 +6,7 @@ import threading
 import paho.mqtt.client as mqtt
 from fastapi import FastAPI, HTTPException
 
-from . import analysis, events
+from . import analysis, events, reglas
 from .store import Store
 
 
@@ -14,6 +14,7 @@ class Ingesta:
     def __init__(self, store, host="localhost", port=1883, objetivo_defecto=60.0):
         self.store, self.host, self.port = store, host, port
         self.objetivo_defecto = objetivo_defecto
+        self.reglas = reglas.cargar()
         self.objetivos = {}        # (cliente, planta, maquina) -> temp objetivo, desde evento contexto
         self.rechazados = []
         self.conectado = threading.Event()
@@ -32,8 +33,8 @@ class Ingesta:
             return
         try:
             self.procesar(json.loads(msg.payload))
-        except (events.EventoInvalido, ValueError) as e:
-            self.rechazados.append({"tema": msg.topic, "error": str(e)})
+        except Exception as e:   # un evento malo no debe matar el hilo de ingesta
+            self.rechazados.append({"tema": msg.topic, "error": f"{type(e).__name__}: {e}"})
 
     def procesar(self, ev):
         events.validar(ev)
@@ -43,12 +44,45 @@ class Ingesta:
         if ev["tipo"] == "contexto":
             self.objetivos[clave] = ev["payload"]["temp_objetivo_molde_c"]
         if ev["tipo"] == "termografia":
-            objetivo = self.objetivos.get(clave, self.objetivo_defecto)
-            a = analysis.analizar(ev["payload"]["frame"], objetivo)
-            ev["ciclo_id"] = self.store.abrir_ciclo(ev, a)   # la termografía inicia el ciclo
-        elif not ev.get("ciclo_id"):
-            ev["ciclo_id"] = self.store.ciclo_abierto(*clave)
+            self._abrir_ciclo(ev, clave)
+        else:
+            if not ev.get("ciclo_id"):
+                ev["ciclo_id"] = self.store.ciclo_abierto(*clave)
+            self.store.guardar_evento(ev)
+            self._reaccionar(ev)
+            return
         self.store.guardar_evento(ev)
+
+    def _abrir_ciclo(self, ev, clave):
+        """La termografía inicia el ciclo: se analiza, se compara con la receta buena y se decide si hay luz verde."""
+        objetivo = self.objetivos.get(clave, self.objetivo_defecto)
+        a = analysis.analizar(ev["payload"]["frame"], objetivo)
+        receta = self.store.receta(ev["payload"]["molde_id"], con_frame=True)
+        if receta and len(receta["frame"]) == len(ev["payload"]["frame"]):
+            a["comparacion_receta"] = analysis.comparar_con_referencia(ev["payload"]["frame"], receta["frame"])
+        ev["ciclo_id"] = self.store.abrir_ciclo(ev, a)
+        recs = reglas.recomendar_termica(a, self.reglas)
+        if recs:
+            self.store.guardar_recomendaciones(ev["ciclo_id"], "termografia_no_apta", recs)
+
+    def _reaccionar(self, ev):
+        """Reglas sobre eventos posteriores. Solo sugiere; nunca escribe en la máquina."""
+        cid = ev.get("ciclo_id")
+        if not cid:
+            return
+        if ev["tipo"] == "ciclo":
+            self.store.set_estado(cid, "disparado")
+        elif ev["tipo"] == "defecto":
+            c = self.store.ciclo(cid, con_frame=True)
+            ciclo_ev = self.store.ultimo_evento(cid, "ciclo")
+            params = ciclo_ev["payload"]["parametros"] if ciclo_ev else {}
+            if ev["payload"]["resultado"] == "ok":
+                self.store.set_estado(cid, "receta_validada")
+                self.store.guardar_receta(c["molde_id"], cid, params, c["frame"], ev["ts"])
+            else:
+                recs = reglas.recomendar_ajuste(ev["payload"].get("tipo_defecto", "otro"), params, c["analisis"], self.reglas)
+                self.store.guardar_recomendaciones(cid, f"defecto:{ev['payload'].get('tipo_defecto')}", recs)
+                self.store.set_estado(cid, "ajuste_propuesto")
 
     def iniciar(self):
         self.c.connect_async(self.host, self.port, keepalive=30)
@@ -78,6 +112,19 @@ def crear_app(store=None, ingesta=None):
     @app.get("/ciclos")
     def ciclos():
         return store.ciclos()
+
+    @app.get("/ciclos/{ciclo_id}/recomendaciones")
+    def recomendaciones(ciclo_id: str):
+        if not store.ciclo(ciclo_id):
+            raise HTTPException(404, "ciclo no encontrado")
+        return store.recomendaciones(ciclo_id)
+
+    @app.get("/recetas/{molde_id}")
+    def receta(molde_id: str, frame: bool = False):
+        r = store.receta(molde_id, con_frame=frame)
+        if not r:
+            raise HTTPException(404, "sin receta validada para ese molde")
+        return r
 
     @app.get("/ciclos/{ciclo_id}")
     def ciclo(ciclo_id: str, frame: bool = False):
