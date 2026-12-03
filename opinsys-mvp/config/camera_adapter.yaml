@@ -1,0 +1,7 @@
+# Mapeo del adaptador de cámara térmica -> modelo común (schema_version 1.0)
+schema_version: "1.0"
+camera_model: generico-32x24
+unidad_origen: C        # C | K | F  (el adaptador convierte a C)
+modo: molde_abierto
+filas: 24
+columnas: 32

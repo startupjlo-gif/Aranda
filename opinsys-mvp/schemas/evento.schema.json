@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opinsys.example/schemas/evento/1.0",
+  "title": "Evento Opinsys (sobre común + payload por tipo)",
+  "type": "object",
+  "required": ["schema_version", "event_id", "tipo", "ts", "cliente", "planta", "maquina", "payload"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "event_id": {"type": "string", "minLength": 8},
+    "tipo": {"enum": ["termografia", "ciclo", "cambio_parametro", "alarma", "contexto", "defecto"]},
+    "ts": {"type": "string", "format": "date-time"},
+    "cliente": {"type": "string", "pattern": "^[a-z0-9_-]+$"},
+    "planta": {"type": "string", "pattern": "^[a-z0-9_-]+$"},
+    "maquina": {"type": "string", "pattern": "^[a-z0-9_-]+$"},
+    "ciclo_id": {"type": ["string", "null"]},
+    "payload": {"type": "object"}
+  },
+  "allOf": [
+    {"if": {"properties": {"tipo": {"const": "termografia"}}},
+     "then": {"properties": {"payload": {"$ref": "#/$defs/termografia"}}}},
+    {"if": {"properties": {"tipo": {"const": "ciclo"}}},
+     "then": {"properties": {"payload": {"$ref": "#/$defs/ciclo"}}}},
+    {"if": {"properties": {"tipo": {"const": "cambio_parametro"}}},
+     "then": {"properties": {"payload": {"$ref": "#/$defs/cambio_parametro"}}}},
+    {"if": {"properties": {"tipo": {"const": "alarma"}}},
+     "then": {"properties": {"payload": {"$ref": "#/$defs/alarma"}}}},
+    {"if": {"properties": {"tipo": {"const": "contexto"}}},
+     "then": {"properties": {"payload": {"$ref": "#/$defs/contexto"}}}},
+    {"if": {"properties": {"tipo": {"const": "defecto"}}},
+     "then": {"properties": {"payload": {"$ref": "#/$defs/defecto"}}}}
+  ],
+  "$defs": {
+    "termografia": {
+      "type": "object",
+      "required": ["camera_id", "modo", "molde_id", "unidad", "filas", "columnas", "frame"],
+      "properties": {
+        "camera_id": {"type": "string"},
+        "modo": {"enum": ["molde_abierto", "pieza_salida"]},
+        "molde_id": {"type": "string"},
+        "unidad": {"const": "C"},
+        "filas": {"type": "integer", "minimum": 2},
+        "columnas": {"type": "integer", "minimum": 2},
+        "frame": {"type": "array", "items": {"type": "array", "items": {"type": "number", "minimum": -50, "maximum": 600}}}
+      }
+    },
+    "ciclo": {
+      "type": "object",
+      "required": ["numero", "duracion_s", "parametros"],
+      "properties": {
+        "numero": {"type": "integer", "minimum": 0},
+        "duracion_s": {"type": "number", "exclusiveMinimum": 0},
+        "parametros": {"type": "object", "additionalProperties": {"type": "number"}}
+      }
+    },
+    "cambio_parametro": {
+      "type": "object",
+      "required": ["parametro", "valor_anterior", "valor_nuevo", "origen"],
+      "properties": {
+        "parametro": {"type": "string"},
+        "valor_anterior": {"type": "number"},
+        "valor_nuevo": {"type": "number"},
+        "origen": {"enum": ["tecnico", "recomendacion_aceptada"]}
+      }
+    },
+    "alarma": {
+      "type": "object",
+      "required": ["codigo", "severidad", "mensaje"],
+      "properties": {
+        "codigo": {"type": "string"},
+        "severidad": {"enum": ["info", "aviso", "critica"]},
+        "mensaje": {"type": "string"}
+      }
+    },
+    "contexto": {
+      "type": "object",
+      "required": ["molde_id", "material", "temp_objetivo_molde_c"],
+      "properties": {
+        "molde_id": {"type": "string"},
+        "material": {"type": "string"},
+        "temp_objetivo_molde_c": {"type": "number"},
+        "tecnico": {"type": "string"}
+      }
+    },
+    "defecto": {
+      "type": "object",
+      "required": ["resultado"],
+      "properties": {
+        "resultado": {"enum": ["ok", "defecto"]},
+        "tipo_defecto": {"enum": ["pieza_incompleta", "rebabas", "chupados", "deformacion", "lineas_de_union", "quemaduras", "otro"]},
+        "severidad": {"enum": ["leve", "media", "grave"]},
+        "notas": {"type": "string"}
+      }
+    }
+  }
+}

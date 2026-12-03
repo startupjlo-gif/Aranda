@@ -1,0 +1,6 @@
+numpy
+fastapi
+uvicorn
+paho-mqtt>=2.0
+jsonschema
+pyyaml

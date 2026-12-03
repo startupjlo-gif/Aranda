@@ -1,0 +1,22 @@
+services:
+  broker:
+    image: eclipse-mosquitto:2
+    volumes: ["./deploy/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro"]
+    ports: ["1883:1883"]
+  backend:
+    build: .
+    command: uvicorn opinsys.backend:app --host 0.0.0.0 --port 8000
+    environment: {MQTT_HOST: broker, DB_PATH: /data/opinsys.db}
+    volumes: ["backend-data:/data"]
+    ports: ["8000:8000"]
+    depends_on: [broker]
+  gateway:            # pasarela edge + cámara térmica simulada (solo conexión saliente al broker)
+    build: .
+    command: python -m opinsys.run_camera
+    environment:
+      MQTT_HOST: broker
+      ESCENARIO: "frio_general,zona_fria,uniforme"
+      PERIODO_S: "15"
+    volumes: ["gateway-data:/data"]
+    depends_on: [broker]
+volumes: {backend-data: {}, gateway-data: {}}
