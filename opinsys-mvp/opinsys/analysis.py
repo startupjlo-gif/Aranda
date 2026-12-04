@@ -1,7 +1,18 @@
 """Análisis del termograma: estadísticos, zonas y veredicto apto/dudoso/no_apto."""
+import math
+
 import numpy as np
 
 ZONAS_F, ZONAS_C = 3, 4
+
+
+def r1(x):   # redondeo "hacia arriba en empates", idéntico al de web/engine.js (Python usa pares por defecto)
+    return math.floor(x * 10 + 0.5) / 10
+
+
+def r2(x):
+    return math.floor(x * 100 + 0.5) / 100
+
 NOMBRES_F = ("superior", "central", "inferior")
 NOMBRES_C = ("izquierda", "centro-izq", "centro-der", "derecha")
 
@@ -19,14 +30,15 @@ def analizar(frame, objetivo, umbrales=None):
     u = {**UMBRALES, **(umbrales or {})}
     a = np.asarray(frame, dtype=float)
     filas, cols = a.shape
-    media = float(a.mean())
+    t = np.rint(a * 10)               # décimas enteras: sumas exactas, mismo resultado en Python y en JS
+    media = float(t.sum()) / (10 * a.size)
 
     zonas = []
     for i in range(ZONAS_F):
         for j in range(ZONAS_C):
-            sub = a[i * filas // ZONAS_F:(i + 1) * filas // ZONAS_F,
+            sub = t[i * filas // ZONAS_F:(i + 1) * filas // ZONAS_F,
                     j * cols // ZONAS_C:(j + 1) * cols // ZONAS_C]
-            zm = float(sub.mean())
+            zm = float(sub.sum()) / (10 * sub.size)
             dev = zm - media
             estado = "normal"
             if dev <= -u["desv_zona"]:
@@ -34,7 +46,7 @@ def analizar(frame, objetivo, umbrales=None):
             elif dev >= u["desv_zona"]:
                 estado = "caliente"
             zonas.append({"nombre": f"{NOMBRES_F[i]}-{NOMBRES_C[j]}", "fila": i, "col": j,
-                          "media_c": round(zm, 1), "desviacion_c": round(dev, 1), "estado": estado})
+                          "media_c": r1(zm), "desviacion_c": r1(dev), "estado": estado})
 
     zmeans = [z["media_c"] for z in zonas]
     delta_t = max(zmeans) - min(zmeans)
@@ -58,9 +70,9 @@ def analizar(frame, objetivo, umbrales=None):
             motivos.append(f"zona {z['nombre']} {z['estado']} ({z['desviacion_c']:+.1f} °C)")
 
     return {
-        "media_c": round(media, 1), "min_c": round(float(a.min()), 1), "max_c": round(float(a.max()), 1),
-        "desviacion_estandar_c": round(float(a.std()), 2),
-        "delta_t_zonas_c": round(delta_t, 1), "desviacion_objetivo_c": round(desv_obj, 1),
+        "media_c": r1(media), "min_c": r1(float(a.min())), "max_c": r1(float(a.max())),
+        "desviacion_estandar_c": r2(float(a.std())),
+        "delta_t_zonas_c": r1(delta_t), "desviacion_objetivo_c": r1(desv_obj),
         "objetivo_c": objetivo, "zonas": zonas, "veredicto": veredicto, "motivos": motivos,
     }
 
@@ -71,5 +83,5 @@ def comparar_con_referencia(frame, referencia):
     if a.shape != r.shape:
         raise ValueError("resolución distinta a la referencia")
     d = a - r
-    return {"rmse_c": round(float(np.sqrt((d ** 2).mean())), 2),
-            "max_abs_c": round(float(np.abs(d).max()), 1)}
+    return {"rmse_c": r2(float(np.sqrt((d ** 2).mean()))),
+            "max_abs_c": r1(float(np.abs(d).max()))}

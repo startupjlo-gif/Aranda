@@ -14,7 +14,7 @@ from .gateway import Gateway
 from .sim_control import ErrorFlujo, Simulacion
 from .store import Store
 
-UI = Path(__file__).parent.parent / "ui" / "index.html"
+UI = Path(__file__).parent.parent / "web" / "index.html"
 
 
 class Escenario(BaseModel):

@@ -17,6 +17,7 @@
   button.pri{background:var(--brand);border-color:var(--brand);color:#fff} button.pri:hover:not(:disabled){background:#0948c9;color:#fff}
   button.danger{color:var(--bad)} button.ghost{background:transparent;color:#fff;border-color:#ffffff55;padding:5px 11px;font-size:12px}
   select,input{font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:#fff}
+  .sim-banner{background:#fff4d6;color:#7a5200;text-align:center;font-size:12px;font-weight:600;padding:6px 12px;border-bottom:1px solid #f0d58a}
   main{max-width:1240px;margin:0 auto;padding:18px 20px 40px}
   .steps{display:flex;gap:8px;margin-bottom:16px}
   .step{flex:1;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;display:flex;gap:10px;align-items:center;opacity:.65}
@@ -63,6 +64,7 @@
   <span class="sp"></span>
   <button class="ghost" id="btnReset">Reiniciar demo</button>
 </header>
+<div class="sim-banner">DEMO CON DATOS SIMULADOS · cámara, máquina, umbrales y reglas son de ejemplo, no de un proceso real</div>
 <main>
   <div class="steps" id="steps"></div>
   <div class="grid">
@@ -135,15 +137,31 @@ const ESTADO = {listo_para_disparo:"Listo para disparar",bloqueado_termico:"Bloq
 let S = null, busy = false, toastT;
 
 function toast(msg, err){const t=$("#toast");t.textContent=msg;t.className="show"+(err?" err":"");clearTimeout(toastT);toastT=setTimeout(()=>t.className="",3800)}
+let ENGINE=null;   // motor en el navegador (modo independiente); null = servidor Python
+async function transporte(path, body){
+  if(ENGINE) return ENGINE.handle(path, body===undefined?{}:body);
+  const r = await fetch(path,{method:body===undefined?"GET":"POST",headers:{"content-type":"application/json"},body:body===undefined?undefined:JSON.stringify(body)});
+  return {ok:r.ok, json:await r.json()};
+}
 async function api(path, body){
   busy = true;
   try{
-    const r = await fetch(path,{method:body===undefined?"GET":"POST",headers:{"content-type":"application/json"},body:body===undefined?undefined:JSON.stringify(body)});
-    const j = await r.json();
-    if(!r.ok){toast(j.detail||"Error",true);return null}
-    S = j; render(); return j;
+    const r = await transporte(path, body);
+    if(!r.ok){toast(r.json.detail||"Error",true);return null}
+    S = r.json; render(); return r.json;
   }catch(e){toast("Sin conexión con el servidor",true)}
   finally{busy=false}
+}
+async function iniciar(){
+  // ¿hay servidor Python? si no (p. ej. alojado como sitio estático) se usa el motor del navegador
+  try{
+    const r = await fetch("/sim/estado");
+    if(!(r.ok && (r.headers.get("content-type")||"").includes("json"))) throw 0;
+  }catch(e){
+    await new Promise((ok,ko)=>{const sc=document.createElement("script");sc.src="engine.js";sc.onload=ok;sc.onerror=ko;document.head.appendChild(sc)});
+    ENGINE = new OpinsysEngine.Engine();
+  }
+  api("/sim/estado");
 }
 // ---- color térmico ----
 function colorT(v,lo,hi){
@@ -174,7 +192,7 @@ function render(){
   const c=S.ciclo, est=c?c.estado:null, a=c?c.analisis:null;
   $("#chipMolde").textContent=`${S.molde_id} · ${S.material} · objetivo ${S.objetivo_c} °C`;
   const gw=S.pasarelas.find(p=>p.estado==="online"); const g=$("#chipGw");
-  g.textContent=gw?"Pasarela conectada":"Pasarela sin conexión"; g.className="chip "+(gw?"on":"off");
+  g.textContent=S.modo==="navegador"?"Modo navegador (simulado)":gw?"Pasarela conectada":"Pasarela sin conexión"; g.className="chip "+(gw?"on":"off");
   // pasos
   const sigue = ["ajuste_propuesto","receta_validada"].includes(est);
   const paso = !c||sigue ? 1 : est==="disparado" ? 3 : 2;
@@ -252,8 +270,8 @@ document.addEventListener("click",async e=>{
   if(b.dataset.corregir){const r=await api("/sim/escenario",{escenario:"uniforme"});if(r)toast("Molde corregido. Captura una nueva termografía.")}
 });
 document.addEventListener("change",e=>{const p=e.target.dataset&&e.target.dataset.p; if(p)api("/sim/aplicar",{parametro:p,valor:+e.target.value})});
-setInterval(()=>{if(!busy&&!document.activeElement.dataset.p)api("/sim/estado")},4000);
-api("/sim/estado");
+setInterval(()=>{if(!busy&&!document.activeElement.dataset.p&&!ENGINE)api("/sim/estado")},4000);
+iniciar();
 </script>
 </body>
 </html>
